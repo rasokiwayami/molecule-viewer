@@ -11,6 +11,12 @@ export const ALIASES = {
   fullerene: ['フラーレン', 'c60'],
   'beta-carotene': ['ベータカロテン', 'ベータカロチン'],
   water: ['水分子'],
+  ethylene: ['エテン'],
+  acetylene: ['エチン'],
+  'diethyl-ether': ['エーテル'],
+  'formic-acid': ['蟻酸'],
+  fructose: ['果糖'],
+  glycine: ['アミノ酢酸'],
 };
 export function normalizeName(s) {
   return String(s)
@@ -19,7 +25,16 @@ export function normalizeName(s) {
     .replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60))
     .replace(/[\sーｰ\-‐–・]/g, '');
 }
-const names = (item) => [item.ja, item.en, item.id, ...(ALIASES[item.id] || [])].map(normalizeName);
+const names = (item) =>
+  [item.ja, item.en, item.id, item.set, ...(ALIASES[item.id] || [])].filter(Boolean).map(normalizeName);
+/** "2519", "CID 2519", "cid:2519" or "cid-2519" (the id of a searched molecule) gives the PubChem CID. */
+export function parseCID(query) {
+  const m = String(query)
+    .normalize('NFKC')
+    .trim()
+    .match(/^(?:cid\s*[:\-]?\s*)?(\d{1,9})$/i);
+  return m && Number(m[1]) > 0 ? Number(m[1]) : null;
+}
 export function matchCatalog(items, query) {
   const q = normalizeName(query);
   if (!q) return items;
@@ -107,14 +122,16 @@ async function fromCID(cid, label, signal) {
   };
 }
 export async function searchExternal(query) {
-  const key = normalizeName(query);
+  const cid = parseCID(query);
+  const key = cid ? `cid-${cid}` : normalizeName(query);
   if (external.has(key)) return external.get(key);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), CONFIG.searchTimeout);
   const signal = controller.signal;
   try {
     let result;
-    if (/^[\x20-\x7e]+$/.test(query)) {
+    if (cid) result = await fromCID(cid, `CID ${cid}`, signal);
+    else if (/^[\x20-\x7e]+$/.test(query)) {
       try {
         const ids = await get(
           `${PUB}/compound/name/${encodeURIComponent(query)}/cids/JSON`,

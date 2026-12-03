@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parseSDF } from '../src/sdf.js';
-import { matchCatalog, exactMatch, normalizeName, searchExternal } from '../src/catalog.js';
+import { matchCatalog, exactMatch, normalizeName, searchExternal, parseCID } from '../src/catalog.js';
 import { BLURBS } from '../src/blurbs.js';
 import { NOTES } from '../src/notes.js';
 import { OneEuroFilter, pinchState } from '../src/hands.js';
@@ -24,8 +24,9 @@ describe('SDF', () => {
     expect(m.bonds).toHaveLength(90);
     expect(m.bonds.filter((b) => b.order === 2)).toHaveLength(30);
   });
-  it('all 40 structures and blurbs are present', () => {
-    expect(catalog).toHaveLength(40);
+  it('all 61 structures and blurbs are present', () => {
+    expect(catalog).toHaveLength(61);
+    expect(new Set(catalog.map((c) => c.id)).size).toBe(61);
     for (const c of catalog) {
       expect(load(c.id).atoms.length).toBeGreaterThan(0);
       expect(BLURBS[c.id]).toBeTruthy();
@@ -59,6 +60,74 @@ describe('names', () => {
     expect(matchCatalog(catalog, 'フェイン')[0].id).toBe('caffeine');
   });
   it('does not match unrelated input', () => expect(matchCatalog(catalog, 'zzzz')).toEqual([]));
+});
+describe('高校化学 group', () => {
+  const group = catalog.filter((c) => c.set === '高校化学');
+  it('has 21 molecules, none of them among the first 40', () => {
+    expect(group).toHaveLength(21);
+    expect(catalog.slice(0, 40).some((c) => c.set)).toBe(false);
+    expect(new Set(catalog.map((c) => c.cid)).size).toBe(61);
+  });
+  it('is found by its group name and by common names', () => {
+    expect(matchCatalog(catalog, '高校化学')).toHaveLength(21);
+    expect(matchCatalog(catalog, 'エタン')[0].id).toBe('ethane');
+    expect(matchCatalog(catalog, 'メタン')[0].id).toBe('methane');
+    expect(matchCatalog(catalog, 'アセトン')[0].id).toBe('acetone');
+    expect(matchCatalog(catalog, '蟻酸')[0].id).toBe('formic-acid');
+  });
+  it('keeps maleic acid in the cis form', () => {
+    const m = load('maleic-acid');
+    const carbons = m.atoms.map((a, i) => (a.el === 'C' ? i : -1)).filter((i) => i >= 0);
+    const double = m.bonds.find((b) => b.order === 2 && carbons.includes(b.a) && carbons.includes(b.b));
+    const next = (from, other) =>
+      m.bonds
+        .filter((b) => b.a === from || b.b === from)
+        .map((b) => (b.a === from ? b.b : b.a))
+        .find((i) => i !== other && m.atoms[i].el === 'C');
+    const [p, q] = [next(double.a, double.b), next(double.b, double.a)].map((i) => m.atoms[i]);
+    // The two COOH carbons are about 2.9 angstrom apart when cis, about 3.8 when trans.
+    expect(Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z)).toBeLessThan(3.3);
+  });
+});
+describe('PubChem CID', () => {
+  it.each([
+    ['2519', 2519],
+    ['CID 2519', 2519],
+    ['cid:2519', 2519],
+    ['cid-2519', 2519],
+    ['ＣＩＤ２５１９', 2519],
+    [' 2519 ', 2519],
+    ['0', null],
+    ['2519a', null],
+    ['caffeine', null],
+    ['', null],
+  ])('%j -> %j', (q, cid) => expect(parseCID(q)).toBe(cid));
+  it('fetches the record by CID without searching by name', async () => {
+    const sdf = readFileSync(new URL('../public/data/water.sdf', import.meta.url), 'utf8');
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(sdf))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            PropertyTable: { Properties: [{ MolecularFormula: 'H2O', MolecularWeight: '18.015', IUPACName: 'oxidane' }] },
+          }),
+        ),
+      );
+    vi.stubGlobal('fetch', fetch);
+    const found = await searchExternal('CID 962');
+    expect(found).toMatchObject({ id: 'cid-962', cid: 962, formula: 'H2O', en: 'oxidane' });
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      expect.stringContaining('/compound/cid/962/SDF'),
+      expect.stringContaining('/compound/cid/962/property/'),
+    ]);
+    expect(await searchExternal('cid:962')).toBe(found);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+  it('reports a CID without a 3D record as absent 3D', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 404 })));
+    await expect(searchExternal('999999998')).rejects.toMatchObject({ kind: 'structure' });
+  });
 });
 describe('external failure paths', () => {
   it('reports offline', async () => {

@@ -5,14 +5,16 @@ import {
   matchCatalog,
   exactMatch,
   searchExternal,
+  parseCID,
   SEARCH_MESSAGES,
 } from './catalog.js';
 import { createScene } from './scene.js';
 import { createHands } from './hands.js';
 import { setupVoice } from './voice.js';
 import { createUI, $ } from './ui.js';
-import { assetURL } from './config.js';
+import { assetURL, CONFIG } from './config.js';
 import { createGuide } from './guide.js';
+import { loadAnalytics } from './analytics.js';
 
 const HAND_ERRORS = {
   denied: 'カメラが許可されていません',
@@ -64,6 +66,7 @@ const hands =
     scene,
     onChange: (state) => {
       ui.setHandsState(state);
+      if (state === 'starting') ui.toast(CONFIG.cameraNote);
       scene.refit(); // the embedded view moves the molecule clear of the camera preview
       if (embedded) guide.setState(state);
     },
@@ -124,6 +127,13 @@ async function searchOnline(query) {
   }
 }
 
+// A name or CID that is already built in is shown without a network request.
+function builtinFor(query) {
+  const cid = parseCID(query);
+  if (cid) return catalog.find((item) => item.cid === cid);
+  return matchCatalog(catalog, query)[0];
+}
+
 function filterChips() {
   const matches = matchCatalog(catalog, search.value);
   ui.renderChips(matches.length ? matches : catalog);
@@ -134,7 +144,7 @@ $('search-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const query = search.value.trim();
   if (!query) return;
-  const match = matchCatalog(catalog, query)[0];
+  const match = builtinFor(query);
   if (match) selectBuiltin(match);
   else searchOnline(query);
 });
@@ -153,7 +163,7 @@ setupVoice($('voice'), {
   },
   onFinal(heard) {
     search.value = heard;
-    const match = exactMatch(catalog, heard) || matchCatalog(catalog, heard)[0];
+    const match = exactMatch(catalog, heard) || builtinFor(heard);
     if (match) selectBuiltin(match);
     else searchOnline(heard);
   },
@@ -216,9 +226,22 @@ async function init() {
   }
   ui.renderChips(catalog);
   const requested = new URLSearchParams(location.search).get('m');
-  await selectBuiltin(catalog.find((item) => item.id === requested) || catalog[0]);
+  const builtin =
+    catalog.find((item) => item.id === requested) || (parseCID(requested) && builtinFor(requested));
+  if (builtin || !parseCID(requested)) {
+    await selectBuiltin(builtin || catalog[0]);
+    return;
+  }
+  // "?m=2519" or "?m=cid-2519" opens the PubChem record with that CID.
+  await searchOnline(requested);
+  if (currentId === null) {
+    await selectBuiltin(catalog[0]);
+    ui.toast('読み込めませんでした');
+  }
 }
 init();
+
+if (import.meta.env.PROD) loadAnalytics(CONFIG.analyticsToken);
 
 if (import.meta.env.PROD && !embedded && 'serviceWorker' in navigator && isSecureContext) {
   addEventListener('load', () => {
