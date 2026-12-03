@@ -1,8 +1,10 @@
 """Download bundled 3D structures and basic properties from PubChem.
 
-Usage: python3 scripts/fetch_molecules.py
+Usage: python3 scripts/fetch_molecules.py [--all]
 Writes public/data/<id>.sdf and public/data/index.json.
+Molecules already in index.json are kept as they are; --all downloads every one again.
 """
+import sys
 import json
 import pathlib
 import time
@@ -48,13 +50,40 @@ MOLECULES = [
     ("naphthalene", "ナフタレン", "naphthalene"),
     ("indigo", "インジゴ", "indigo"),
     ("beta-carotene", "β-カロテン", "beta-carotene"),
-    ("fullerene", "フラーレンC60", "buckminsterfullerene"),
     ("acetic-acid", "酢酸", "acetic acid"),
     ("lactic-acid", "乳酸", "lactic acid"),
     ("geosmin", "ゲオスミン", "geosmin"),
     ("luciferin", "ルシフェリン", "firefly luciferin"),
     ("melatonin", "メラトニン", "melatonin"),
+    ("fullerene", "フラーレンC60", "buckminsterfullerene"),
 ]
+
+# Molecules for the "高校化学" group: organic compounds and everyday substances from high-school chemistry.
+HIGH_SCHOOL = [
+    ("ethane", "エタン", "ethane"),
+    ("ethylene", "エチレン", "ethylene"),
+    ("acetylene", "アセチレン", "acetylene"),
+    ("methanol", "メタノール", "methanol"),
+    ("formaldehyde", "ホルムアルデヒド", "formaldehyde"),
+    ("acetaldehyde", "アセトアルデヒド", "acetaldehyde"),
+    ("acetone", "アセトン", "acetone"),
+    ("diethyl-ether", "ジエチルエーテル", "diethyl ether"),
+    ("ethyl-acetate", "酢酸エチル", "ethyl acetate"),
+    ("formic-acid", "ギ酸", "formic acid"),
+    ("oxalic-acid", "シュウ酸", "oxalic acid"),
+    ("maleic-acid", "マレイン酸", "maleic acid"),
+    ("toluene", "トルエン", "toluene"),
+    ("phenol", "フェノール", "phenol"),
+    ("benzoic-acid", "安息香酸", "benzoic acid"),
+    ("salicylic-acid", "サリチル酸", "salicylic acid"),
+    ("aniline", "アニリン", "aniline"),
+    ("nitrobenzene", "ニトロベンゼン", "nitrobenzene"),
+    ("glycine", "グリシン", "glycine"),
+    ("alanine", "アラニン", "L-alanine"),
+    ("fructose", "フルクトース", "D-fructose"),
+]
+# PubChem's 3D record for fumaric acid (CID 444972) has the same cis coordinates as maleic acid, so it is left out.
+GROUP = "高校化学"
 
 
 def get(url):
@@ -63,8 +92,14 @@ def get(url):
 
 
 def main():
+    refresh = "--all" in sys.argv
+    path = OUT / "index.json"
+    known = {} if refresh or not path.exists() else {e["id"]: e for e in json.loads(path.read_text())}
     index, missing = [], []
-    for mol_id, ja, query in MOLECULES:
+    for mol_id, ja, query in MOLECULES + HIGH_SCHOOL:
+        if mol_id in known and (OUT / f"{mol_id}.sdf").exists():
+            index.append(known[mol_id])
+            continue
         name = urllib.parse.quote(query)
         try:
             sdf = get(f"{BASE}/name/{name}/SDF?record_type=3d")
@@ -83,6 +118,7 @@ def main():
                 "cid": props["CID"],
                 "formula": props["MolecularFormula"],
                 "weight": float(props["MolecularWeight"]),
+                **({"set": GROUP} if (mol_id, ja, query) in HIGH_SCHOOL else {}),
             }
         )
         time.sleep(0.4)

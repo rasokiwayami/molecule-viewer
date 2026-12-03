@@ -61,8 +61,10 @@ def main():
 
     index_path = OUT / "index.json"
     index = [m for m in json.loads(index_path.read_text()) if m["id"] != "fullerene"]
-    index.append({"id": "fullerene", "ja": "フラーレンC60", "en": "buckminsterfullerene",
-                  "cid": 123591, "formula": "C60", "weight": 720.66, "generated": True})
+    # Keep it with the first 40, ahead of the molecules in the 高校化学 group.
+    at = next((i for i, m in enumerate(index) if "set" in m), len(index))
+    index.insert(at, {"id": "fullerene", "ja": "フラーレンC60", "en": "buckminsterfullerene",
+                      "cid": 123591, "formula": "C60", "weight": 720.66, "generated": True})
     index_path.write_text(json.dumps(index, ensure_ascii=False, indent=1))
     print("fullerene ok, double bonds:", doubles)
 
