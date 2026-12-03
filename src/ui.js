@@ -2,6 +2,7 @@ import { BLURBS } from './blurbs.js';
 import { NOTES } from './notes.js';
 import { element } from './elements.js';
 import { CONFIG } from './config.js';
+import { privacyLines } from './privacy.js';
 
 export const $ = (id) => document.getElementById(id);
 
@@ -121,11 +122,13 @@ export function createUI({ onSelect }) {
     source.href = 'https://pubchem.ncbi.nlm.nih.gov/';
     const licences = node('a', 'ライセンス');
     licences.href = './licenses.txt';
-    for (const link of [source, licences]) {
+    const repo = node('a', 'GitHub');
+    repo.href = CONFIG.repoURL;
+    for (const link of [source, licences, repo]) {
       link.target = '_blank';
       link.rel = 'noopener';
     }
-    credit.append(source, '　', licences);
+    credit.append(source, '　', licences, '　', repo);
 
     const children = [
       node('h2', 'てのひら分子'),
@@ -133,10 +136,13 @@ export function createUI({ onSelect }) {
         'p',
         '分子の名前を入れると、その形が立体で現れます。カメラに手をかざすと、つまんで回せます。',
       ),
+      node('p', CONFIG.audience),
+      node('p', CONFIG.free),
       node('p', '日本語で頼んで、15分ほどで動くようになりました。コードは1行も書いていません。'),
     ];
     if (CONFIG.workshop.trim()) children.push(node('p', CONFIG.workshop.trim(), 'workshop'));
-    openPanel(...children, credit);
+    const privacy = [node('h3', 'プライバシー', 'privacy'), ...privacyLines().map((line) => node('p', line, 'privacy'))];
+    openPanel(...children, ...privacy, credit);
   };
 
   /** Reflects the state of hand control: 'off' | 'starting' | 'on'. */
@@ -150,6 +156,7 @@ export function createUI({ onSelect }) {
       ? { off: 'カメラをオンにして、自分の手で回す', starting: '準備中（少し待ちます）', on: 'カメラをオフにする' }
       : { off: '手で動かす', starting: '準備中', on: '手で操作中' };
     $('hands-text').textContent = labels[state];
+    button.title = CONFIG.cameraNote;
     $('camera-panel').hidden = state === 'off';
     document.documentElement.classList.toggle('camera-on', state !== 'off');
   }

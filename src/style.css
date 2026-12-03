@@ -663,6 +663,18 @@ dialog[open] {
   color: var(--ink-soft);
 }
 
+#panel-content h3.privacy {
+  margin: 20px 0 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+#panel-content p.privacy {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--ink-faint);
+}
+
 #panel-content .qr {
   margin: 4px 0 0;
   padding: 18px;

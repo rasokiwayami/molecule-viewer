@@ -107,7 +107,7 @@ try {
   }
   await page.waitForTimeout(1500);
   assert.deepEqual(errors, []);
-  results.push('PASS: 40 names and formulas switch without console errors');
+  results.push(`PASS: all ${catalog.length} names and formulas switch without console errors`);
   await page.keyboard.press('ArrowRight');
   await page.waitForFunction(
     () => document.querySelector('#molecule-name').textContent === 'カフェイン',
@@ -148,7 +148,7 @@ try {
       item.ja,
     );
   }
-  results.push('PASS: offline reload and all 40 selections');
+  results.push(`PASS: offline reload and all ${catalog.length} selections`);
   await context.setOffline(false);
   await context.unroute('https://**/*');
   await page.locator('#qr-open').click();
@@ -156,8 +156,22 @@ try {
   await page.keyboard.press('Escape');
   await page.locator('#about-open').click();
   assert.ok(await page.locator('dialog').isVisible());
+  const about = await page.locator('dialog').innerText();
+  for (const text of ['プライバシー', '送信も保存もしません', '高校化学から大学初年次', 'GitHub'])
+    assert.ok(about.includes(text), `about dialog lacks ${text}`);
+  assert.ok(!about.includes('Cloudflare'));
+  assert.equal(await page.locator('dialog a[href="https://github.com/rasokiwayami/molecule-viewer"]').count(), 1);
   await page.keyboard.press('Escape');
   results.push('PASS: QR and about dialogs');
+  await page.goto(`${origin}?m=cid-2519`, { waitUntil: 'load' });
+  await page.waitForFunction(() => document.querySelector('#molecule-name').textContent === 'カフェイン');
+  await page.locator('#search').fill('CID 702');
+  await page.locator('#search').press('Enter');
+  await page.waitForFunction(() => document.querySelector('#molecule-name').textContent === 'エタノール');
+  results.push('PASS: a built-in molecule opens from a PubChem CID');
+  await page.locator('#search').fill('高校化学');
+  assert.ok((await page.locator('#chips button').count()) === 21);
+  results.push('PASS: 高校化学 narrows the list to 21');
   assert.deepEqual(runtimeErrors, [], 'unexpected runtime errors');
   console.log(results.join('\n'));
 } catch (error) {

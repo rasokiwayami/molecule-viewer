@@ -3555,3 +3555,14 @@ ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
 WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION
 OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+
+===== Data: PubChem =====
+Structures, formulas and weights of the bundled molecules, and the results of name and CID search, come from PubChem (https://pubchem.ncbi.nlm.nih.gov/).
+NCBI states that it places no restrictions on the use or distribution of the data, but that individual records may carry rights claimed by their submitters, and users must follow the terms of the rights holder. NLM asks to be acknowledged as a source.
+See https://www.ncbi.nlm.nih.gov/home/about/policies/
+
+===== Data: Wikidata =====
+Names are matched to PubChem CIDs (property P662) through the Wikidata API (https://www.wikidata.org/).
+Structured data in the main, Property, Lexeme and EntitySchema namespaces is released under CC0 (public domain). Text in other namespaces is CC BY-SA 4.0.
+See https://www.wikidata.org/wiki/Wikidata:Licensing
