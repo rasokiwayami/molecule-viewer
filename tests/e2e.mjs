@@ -170,8 +170,8 @@ try {
   await page.waitForFunction(() => document.querySelector('#molecule-name').textContent === 'エタノール');
   results.push('PASS: a built-in molecule opens from a PubChem CID');
   await page.locator('#search').fill('高校化学');
-  assert.ok((await page.locator('#chips button').count()) === 21);
-  results.push('PASS: 高校化学 narrows the list to 21');
+  assert.ok((await page.locator('#chips button').count()) === 22);
+  results.push('PASS: 高校化学 narrows the list to 22');
   assert.deepEqual(runtimeErrors, [], 'unexpected runtime errors');
   console.log(results.join('\n'));
 } catch (error) {

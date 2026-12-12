@@ -24,9 +24,9 @@ describe('SDF', () => {
     expect(m.bonds).toHaveLength(90);
     expect(m.bonds.filter((b) => b.order === 2)).toHaveLength(30);
   });
-  it('all 61 structures and blurbs are present', () => {
-    expect(catalog).toHaveLength(61);
-    expect(new Set(catalog.map((c) => c.id)).size).toBe(61);
+  it('all 62 structures and blurbs are present', () => {
+    expect(catalog).toHaveLength(62);
+    expect(new Set(catalog.map((c) => c.id)).size).toBe(62);
     for (const c of catalog) {
       expect(load(c.id).atoms.length).toBeGreaterThan(0);
       expect(BLURBS[c.id]).toBeTruthy();
@@ -63,20 +63,20 @@ describe('names', () => {
 });
 describe('高校化学 group', () => {
   const group = catalog.filter((c) => c.set === '高校化学');
-  it('has 21 molecules, none of them among the first 40', () => {
-    expect(group).toHaveLength(21);
+  it('has 22 molecules, none of them among the first 40', () => {
+    expect(group).toHaveLength(22);
     expect(catalog.slice(0, 40).some((c) => c.set)).toBe(false);
-    expect(new Set(catalog.map((c) => c.cid)).size).toBe(61);
+    expect(new Set(catalog.map((c) => c.cid)).size).toBe(62);
   });
   it('is found by its group name and by common names', () => {
-    expect(matchCatalog(catalog, '高校化学')).toHaveLength(21);
+    expect(matchCatalog(catalog, '高校化学')).toHaveLength(22);
     expect(matchCatalog(catalog, 'エタン')[0].id).toBe('ethane');
     expect(matchCatalog(catalog, 'メタン')[0].id).toBe('methane');
     expect(matchCatalog(catalog, 'アセトン')[0].id).toBe('acetone');
     expect(matchCatalog(catalog, '蟻酸')[0].id).toBe('formic-acid');
   });
-  it('keeps maleic acid in the cis form', () => {
-    const m = load('maleic-acid');
+  it.each([['maleic-acid', 1], ['fumaric-acid', -1]])('checks C-C=C-C geometry for %s', (id, sign) => {
+    const m = load(id);
     const carbons = m.atoms.map((a, i) => (a.el === 'C' ? i : -1)).filter((i) => i >= 0);
     const double = m.bonds.find((b) => b.order === 2 && carbons.includes(b.a) && carbons.includes(b.b));
     const next = (from, other) =>
@@ -85,8 +85,15 @@ describe('高校化学 group', () => {
         .map((b) => (b.a === from ? b.b : b.a))
         .find((i) => i !== other && m.atoms[i].el === 'C');
     const [p, q] = [next(double.a, double.b), next(double.b, double.a)].map((i) => m.atoms[i]);
-    // The two COOH carbons are about 2.9 angstrom apart when cis, about 3.8 when trans.
-    expect(Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z)).toBeLessThan(3.3);
+    // Project both substituents onto a plane perpendicular to the double bond.
+    const a = m.atoms[double.a], b = m.atoms[double.b];
+    const sub = (u, v) => [u.x - v.x, u.y - v.y, u.z - v.z];
+    const dot = (u, v) => u.reduce((sum, x, i) => sum + x * v[i], 0);
+    const axis = sub(b, a);
+    const project = (v) => v.map((x, i) => x - axis[i] * dot(v, axis) / dot(axis, axis));
+    const u = project(sub(p, a)), v = project(sub(q, b));
+    expect(sign * dot(u, v) / (Math.hypot(...u) * Math.hypot(...v))).toBeGreaterThan(0.996);
+    expect(exactMatch(catalog, id === 'fumaric-acid' ? 'フマル酸' : 'マレイン酸').id).toBe(id);
   });
 });
 describe('PubChem CID', () => {

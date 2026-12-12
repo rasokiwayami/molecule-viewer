@@ -429,6 +429,15 @@
   "set": "高校化学"
  },
  {
+  "id": "fumaric-acid",
+  "ja": "フマル酸",
+  "en": "fumaric acid",
+  "cid": 444972,
+  "formula": "C4H4O4",
+  "weight": 116.07,
+  "set": "高校化学"
+ },
+ {
   "id": "toluene",
   "ja": "トルエン",
   "en": "toluene",

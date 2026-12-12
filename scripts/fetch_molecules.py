@@ -72,6 +72,7 @@ HIGH_SCHOOL = [
     ("formic-acid", "ギ酸", "formic acid"),
     ("oxalic-acid", "シュウ酸", "oxalic acid"),
     ("maleic-acid", "マレイン酸", "maleic acid"),
+    ("fumaric-acid", "フマル酸", "fumaric acid"),
     ("toluene", "トルエン", "toluene"),
     ("phenol", "フェノール", "phenol"),
     ("benzoic-acid", "安息香酸", "benzoic acid"),
@@ -82,7 +83,7 @@ HIGH_SCHOOL = [
     ("alanine", "アラニン", "L-alanine"),
     ("fructose", "フルクトース", "D-fructose"),
 ]
-# PubChem's 3D record for fumaric acid (CID 444972) has the same cis coordinates as maleic acid, so it is left out.
+# Keep the locally generated trans conformer even on --all.
 GROUP = "高校化学"
 
 
@@ -97,6 +98,12 @@ def main():
     known = {} if refresh or not path.exists() else {e["id"]: e for e in json.loads(path.read_text())}
     index, missing = [], []
     for mol_id, ja, query in MOLECULES + HIGH_SCHOOL:
+        if mol_id == "fumaric-acid":
+            if not (OUT / "fumaric-acid.sdf").is_file():
+                raise FileNotFoundError("Run uv run scripts/make_fumaric.py first")
+            index.append({"id": mol_id, "ja": ja, "en": query, "cid": 444972,
+                          "formula": "C4H4O4", "weight": 116.07, "set": GROUP})
+            continue
         if mol_id in known and (OUT / f"{mol_id}.sdf").exists():
             index.append(known[mol_id])
             continue
